@@ -1518,6 +1518,27 @@ html[data-theme="light"] .plan-block-kicker { color: var(--accent); }
   text-align: left;
 }
 .setup-back-btn:active { opacity: 0.75; }
+.session-nav-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+.session-nav-row .setup-back-btn { padding-bottom: 8px; }
+.session-end-btn { margin-left: auto; color: var(--text-dim); }
+.set-chip .edit-set-btn {
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  cursor: pointer;
+}
+.set-chip--editing {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+}
 .setup-subpage-head {
   margin-bottom: 16px;
 }

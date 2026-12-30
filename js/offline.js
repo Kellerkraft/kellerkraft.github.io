@@ -173,10 +173,10 @@ export async function clearCachedActiveSession() {
 /**
  * Apply a local log entry into the cached tree immediately (optimistic offline).
  */
-export async function mergeLogIntoCache(userKey, exId, entry) {
+export async function mergeLogIntoCache(userKey, exId, entry, logId = null) {
   const tree = (await readCachedLogTree(userKey)) || {};
   const exLogs = { ...(tree[exId] || {}) };
-  const localId = `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const localId = logId || `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   exLogs[localId] = entry;
   tree[exId] = exLogs;
   await cacheLogTree(userKey, tree);
@@ -198,7 +198,7 @@ export async function syncPendingWrites(writers = {}) {
     for (const row of rows) {
       try {
         if (row.type === "log" && writers.writeLog) {
-          await writers.writeLog(row.userKey, row.exId, row.entry);
+          await writers.writeLog(row.userKey, row.exId, row.entry, row.logId || null);
         } else if (row.type === "lastWorkout" && writers.writeLastWorkout) {
           await writers.writeLastWorkout(row.userKey, row.data);
         } else {
