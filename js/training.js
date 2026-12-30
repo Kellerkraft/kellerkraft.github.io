@@ -1766,7 +1766,11 @@ export function createTrainingModule(ctx = {}) {
 
   async function startPlanSession(day) {
     if (!writeKey()) { alert("Bitte zuerst anmelden."); return; }
-    if (!trainingUser) { alert("Bitte Anzeigenamen unter Profil & mehr setzen."); return; }
+    if (!trainingUser) {
+      showToast("Bitte zuerst einen Anzeigenamen setzen.", "info", 2400);
+      renderProfileSetupPage();
+      return;
+    }
     const session = getAbcSession(day);
     if (!session) return;
     await prepareSessionOverrides();
