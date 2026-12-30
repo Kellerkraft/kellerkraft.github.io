@@ -1206,6 +1206,8 @@ html[data-theme="light"] .last-session-badge { color: var(--text-muted); border-
 html[data-theme="light"] .mvp-recovery-tip { color: var(--text-secondary); }
 html[data-theme="light"] .sets-list-compact .set-chip { background: var(--bg-input); border-color: var(--border-soft); }
 html[data-theme="light"] .sets-list-compact .set-chip strong { color: var(--accent); }
+html[data-theme="light"] .abc-day-btn.next { background: var(--accent-bg); }
+html[data-theme="light"] .plan-block-kicker { color: var(--accent); }
 
 /* ── Training tab: guest login + setup ── */
 .training-guest-card {
@@ -1236,6 +1238,118 @@ html[data-theme="light"] .sets-list-compact .set-chip strong { color: var(--acce
   margin-bottom: var(--space-3);
   line-height: 1.5;
 }
+
+/* ── Hinterlegter Plan A/B/C ── */
+.setup-block--plan {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+}
+.abc-day-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.abc-day-btn {
+  min-height: 72px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-soft);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  -webkit-tap-highlight-color: transparent;
+}
+.abc-day-btn.next {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+.abc-day-letter {
+  font-family: "Bebas Neue", sans-serif;
+  font-size: 32px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+}
+.abc-day-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.abc-langhantel-btn {
+  width: 100%;
+  margin-top: 8px;
+  min-height: 44px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-soft);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.plan-warmup-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+}
+.plan-warmup-question {
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.plan-warmup-suggestion {
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.45;
+  margin-bottom: 14px;
+}
+.plan-warmup-card .btn-main { width: 100%; margin-top: 8px; }
+.plan-block-kicker {
+  font-size: 12px;
+  color: var(--accent-soft);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.plan-exercise-note,
+.plan-warmup-inline {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 0 0 8px;
+  line-height: 1.4;
+}
+.input-row-plan {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.input-row-plan .plan-log-input {
+  height: 52px;
+  font-size: 22px;
+  font-weight: 600;
+  text-align: center;
+}
+.abc-extra-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.abc-extra-btn {
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-soft);
+  background: var(--bg-card);
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+}
+.abc-extra-btn strong { display: block; margin-bottom: 2px; }
+.abc-extra-btn span { color: var(--text-muted); font-size: 13px; }
 
 /* ── Training setup: 3-block app layout ── */
 .setup-block-card {

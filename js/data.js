@@ -248,6 +248,62 @@ export const EXERCISE_INSTRUCTIONS = {
       "2. Ausführung: Jammer Arme schräg nach oben drücken bis Arme fast gestreckt sind, kontrolliert wieder zur Brust absenken."
     ],
     "note": "💡 Trage in der Notiz ein, auf welcher Stufe die Jammer Arme standen und ob die Bank auf 30° oder 45° stand."
+  },
+  "jammersquat": {
+    "steps": [
+      "1. Setup: Jammer Arme ganz unten einstellen, Gürtel oder Polster anlegen, aufrecht zwischen den Armen stehen.",
+      "2. Ausführung: In die Kniebeuge gehen, Knie über den Zehen, dann kraftvoll hochdrücken. Rücken bleibt stabil."
+    ],
+    "note": "💡 Belt Squat über die Jammer Arme: Höhe und Stufe notieren."
+  },
+  "seitheben": {
+    "steps": [
+      "1. Setup: Leichte Kurzhanteln, aufrecht stehen, Arme seitlich am Körper.",
+      "2. Ausführung: Arme seitlich bis Schulterhöhe heben, Ellbogen leicht gebeugt, kontrolliert absenken."
+    ],
+    "note": null
+  },
+  "khrdl": {
+    "steps": [
+      "1. Setup: Kurzhanteln vor den Oberschenkeln halten, Füße hüftbreit, Knie leicht gebeugt.",
+      "2. Ausführung: Hüfte nach hinten schieben, Hanteln nah an den Beinen absenken, Rücken gerade, dann über die Hüfte aufrichten."
+    ],
+    "note": null
+  },
+  "reverselunge": {
+    "steps": [
+      "1. Setup: Kurzhanteln seitlich halten, aufrecht stehen.",
+      "2. Ausführung: Ein Bein nach hinten setzen, hinteres Knie Richtung Boden, vorderes Knie stabil, dann zurück in den Stand. Seite wechseln."
+    ],
+    "note": "Wiederholungen gelten je Bein."
+  },
+  "liegestuetze": {
+    "steps": [
+      "1. Setup: Hände etwas weiter als schulterbreit, Körper in einer Linie.",
+      "2. Ausführung: Brust Richtung Boden senken, Ellbogen etwa 45°, dann hochdrücken."
+    ],
+    "note": null
+  },
+  "trizepsoverhead": {
+    "steps": [
+      "1. Setup: Seil am unteren oder mittleren Kabelzug, Rücken zum Gerät, Seil hinter dem Kopf halten.",
+      "2. Ausführung: Arme nach oben strecken, Ellbogen bleiben nah am Kopf, kontrolliert zurückführen."
+    ],
+    "note": null
+  },
+  "szcurl": {
+    "steps": [
+      "1. Setup: SZ-Stange oder kurze Stange am unteren Kabelzug, aufrecht davor stehen.",
+      "2. Ausführung: Stange zur Schulter curlen, Ellbogen fixiert, kontrolliert absenken."
+    ],
+    "note": null
+  },
+  "seitstuetz": {
+    "steps": [
+      "1. Setup: Seitlich auf Unterarm und Fußkante, Hüfte angehoben.",
+      "2. Ausführung: Körper in einer Linie halten, ruhig atmen, Zeit halten. Seite wechseln."
+    ],
+    "note": "Beim Loggen die gehaltenen Sekunden als Wiederholungen eintragen."
   }
 };
 
@@ -294,6 +350,14 @@ export const EXERCISES = [
   { id:"benchpress", name:"Barbell Bench Press", body:"brust", equip:["langhantel"], level:"advanced", defMin:5, defMax:8, rackSetting:true, rackLabel:"J-Hooks & Safety Arms Stufe", pattern:"compound", goalBias:["kraft","muskelaufbau"] },
   { id:"inclinebench", name:"Incline Bench Press (KH)", body:"brust", equip:["kurzhantel"], level:"easy", defMin:8, defMax:12, pattern:"compound", goalBias:["kraft","muskelaufbau"] },
   { id:"pullover", name:"Dumbbell Pullover", body:"brust", equip:["kurzhantel"], level:"easy", defMin:10, defMax:15, pattern:"isolation", goalBias:["muskelaufbau","abnehmen"] },
+  { id:"jammersquat", name:"Belt Squat (Jammerarm unten)", body:"beine", equip:["jammer"], level:"mid", defMin:8, defMax:12, rackSetting:true, rackLabel:"Jammer Arme Höhe (unten)", pattern:"compound", goalBias:["kraft","muskelaufbau"] },
+  { id:"seitheben", name:"Seitheben", body:"arme", equip:["kurzhantel"], level:"easy", defMin:12, defMax:20, pattern:"isolation", goalBias:["muskelaufbau","abnehmen"] },
+  { id:"khrdl", name:"Kurzhantel-RDL", body:"beine", equip:["kurzhantel"], level:"easy", defMin:8, defMax:12, pattern:"compound", goalBias:["kraft","muskelaufbau"] },
+  { id:"reverselunge", name:"Rückwärts-Ausfallschritte", body:"beine", equip:["kurzhantel"], level:"easy", defMin:8, defMax:12, pattern:"compound", goalBias:["muskelaufbau","abnehmen"] },
+  { id:"liegestuetze", name:"Liegestütze", body:"brust", equip:["koerper"], level:"easy", defMin:8, defMax:20, pattern:"compound", goalBias:["muskelaufbau","abnehmen"] },
+  { id:"trizepsoverhead", name:"Trizeps Overhead am Kabel", body:"arme", equip:["kabel"], level:"mid", defMin:10, defMax:15, pattern:"isolation", goalBias:["muskelaufbau"] },
+  { id:"szcurl", name:"SZ-Curls am Kabel", body:"arme", equip:["kabel"], level:"mid", defMin:10, defMax:15, pattern:"isolation", goalBias:["muskelaufbau"] },
+  { id:"seitstuetz", name:"Seitstütz", body:"bauch", equip:["koerper"], level:"easy", defMin:20, defMax:40, pattern:"isolation", goalBias:["muskelaufbau","abnehmen"] },
 ];
 
 export const BODY_LABELS = { beine:"Beine & Po", bauch:"Bauch & Core", ruecken:"Rücken & Lat", arme:"Arme & Schultern", brust:"Brust" };
@@ -375,6 +439,14 @@ export const EQUIPMENT_TIPS = {
       <li>Höhe passend zur Übung einstellen und Stufe notieren</li>
     </ul>`
   },
+  jammersquat: {
+    faqId: "equip-rack-nordic",
+    title: "Belt Squat — Jammer Arme",
+    html: `<ul>
+      <li>Jammer Arme ganz unten einstellen</li>
+      <li>Stufe in der Notiz / Rack-Feld mitloggen</li>
+    </ul>`
+  },
   khbankdruecken: {
     faqId: "equip-dumbbells",
     title: "Kurzhanteln",
@@ -393,7 +465,7 @@ export const EQUIPMENT_TIPS = {
 };
 
 // Share dumbbell tip HTML for all KH exercises
-["khcurl", "khflyes", "schulterdruecken", "inclinebench", "pullover", "khrudern"].forEach((id) => {
+["khcurl", "khflyes", "schulterdruecken", "inclinebench", "pullover", "khrudern", "seitheben", "khrdl", "reverselunge"].forEach((id) => {
   if (EQUIPMENT_TIPS[id] && !EQUIPMENT_TIPS[id].html) {
     EQUIPMENT_TIPS[id].html = EQUIPMENT_TIPS.khbankdruecken.html;
   }

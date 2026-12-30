@@ -36,6 +36,16 @@ import {
   renderAdviceHtml
 } from "./mesocycle.js";
 import {
+  ABC_EXTRAS,
+  ABC_SESSIONS,
+  ABC_WARMUP_SUGGESTION,
+  getAbcSession,
+  nextAbcDay,
+  planSlotsToQueue,
+  readLastAbcDay,
+  writeLastAbcDay
+} from "./plan-abc.js";
+import {
   BODYMAP_FRONT_VIEWBOX,
   BODYMAP_BACK_VIEWBOX,
   BODYMAP_FRONT_MUSCLES,
@@ -444,8 +454,12 @@ export function createTrainingModule(ctx = {}) {
   let sessionOverrides = {};
   /** Once true, never block the exercise UI on a network overrides fetch. */
   let sessionOverridesReady = false;
-  /** warmup | exercise | rest — where the athlete left off */
+  /** warmup | exercise | rest | extras — where the athlete left off */
   let sessionPhase = "exercise";
+  /** A | B | C | L when a stored plan session is running */
+  let activePlanDay = null;
+  let planWarmupWanted = null;
+  let planExtrasResolved = false;
   let pendingRestoredSets = null;
   let sessionAutosaveBound = false;
   /** Summe Gewicht×Wdh. über alle protokollierten Sätze dieser Session */
@@ -542,6 +556,9 @@ export function createTrainingModule(ctx = {}) {
         completedBodies: [...completedBodies],
         currentSets: Array.isArray(currentSets) ? currentSets : [],
         phase: sessionPhase || "exercise",
+        activePlanDay,
+        planWarmupWanted,
+        planExtrasResolved,
         sessionVolumeKg: Number(sessionVolumeKg) || 0,
         sessionSetCount: Number(sessionSetCount) || 0,
         sessionOverrides: sessionOverrides || {},
@@ -571,6 +588,9 @@ export function createTrainingModule(ctx = {}) {
     sessionSetCount = 0;
     activeMesoRx = null;
     sessionMesoSetsByBody = {};
+    activePlanDay = null;
+    planWarmupWanted = null;
+    planExtrasResolved = false;
     refreshConnectivityBanner();
   }
 
@@ -628,9 +648,12 @@ export function createTrainingModule(ctx = {}) {
       const restoredSets = Array.isArray(s.currentSets) ? s.currentSets.filter(Boolean) : [];
       currentSets = restoredSets;
       pendingRestoredSets = restoredSets;
-      sessionPhase = (s.phase === "warmup" || s.phase === "rest" || s.phase === "exercise")
+      sessionPhase = (s.phase === "warmup" || s.phase === "rest" || s.phase === "exercise" || s.phase === "extras")
         ? s.phase
         : "exercise";
+      activePlanDay = (s.activePlanDay && ABC_SESSIONS[s.activePlanDay]) ? s.activePlanDay : null;
+      planWarmupWanted = s.planWarmupWanted === true ? true : (s.planWarmupWanted === false ? false : null);
+      planExtrasResolved = !!s.planExtrasResolved;
       sessionVolumeKg = Number.isFinite(Number(s.sessionVolumeKg)) ? Number(s.sessionVolumeKg) : 0;
       sessionSetCount = Number.isFinite(Number(s.sessionSetCount)) ? Number(s.sessionSetCount) : 0;
       if (s.sessionOverrides && typeof s.sessionOverrides === "object") {
@@ -656,6 +679,10 @@ export function createTrainingModule(ctx = {}) {
       renderRestTimer();
       return true;
     }
+    if (sessionPhase === "extras") {
+      renderPlanExtras();
+      return true;
+    }
     renderTrainingExercise();
     return true;
   }
@@ -669,6 +696,9 @@ export function createTrainingModule(ctx = {}) {
     completedBodies = new Set();
     sessionVolumeKg = 0;
     sessionSetCount = 0;
+    activePlanDay = null;
+    planWarmupWanted = null;
+    planExtrasResolved = false;
     clearActiveSession();
   }
 
@@ -1487,6 +1517,9 @@ export function createTrainingModule(ctx = {}) {
         pendingRestoredSets = null;
         sessionVolumeKg = 0;
         sessionSetCount = 0;
+        activePlanDay = null;
+        planWarmupWanted = null;
+        planExtrasResolved = false;
         sessionPhase = "warmup";
         saveActiveSession();
         if (activeMesoRx) {
@@ -1695,10 +1728,113 @@ export function createTrainingModule(ctx = {}) {
     pendingRestoredSets = null;
     sessionVolumeKg = 0;
     sessionSetCount = 0;
+    activePlanDay = null;
+    planWarmupWanted = null;
+    planExtrasResolved = false;
     sessionPhase = "warmup";
     saveActiveSession();
     renderWarmup();
     return true;
+  }
+
+  function abcSetupHtml() {
+    const last = readLastAbcDay();
+    const next = nextAbcDay(last);
+    const nextSession = getAbcSession(next);
+    return `
+      <div class="setup-block-card setup-block--plan">
+        <div class="setup-block-head">
+          <span class="setup-block-num">1</span>
+          <div>
+            <div class="setup-block-title">Trainingsplan</div>
+            <div class="setup-block-sub">30 Minuten · A, B und C · ein Tipp startet</div>
+          </div>
+        </div>
+        <div class="setup-block-hint">Als Nächstes: <strong>${nextSession.title}</strong>${last ? ` · zuletzt ${last}` : ""}</div>
+        <div class="abc-day-grid">
+          ${["A", "B", "C"].map((day) => {
+            const session = ABC_SESSIONS[day];
+            return `<button type="button" class="abc-day-btn${day === next ? " next" : ""}" data-plan-day="${day}">
+              <span class="abc-day-letter">${day}</span>
+              <span class="abc-day-meta">${session.exercises.length} Üb. · ${session.durationMin} Min.</span>
+            </button>`;
+          }).join("")}
+        </div>
+        <button type="button" class="abc-langhantel-btn" data-plan-day="L">Langhantel-Tag · ca. 50 Min.</button>
+      </div>`;
+  }
+
+  async function startPlanSession(day) {
+    if (!writeKey()) { alert("Bitte zuerst anmelden."); return; }
+    if (!trainingUser) {
+      showToast("Bitte zuerst einen Anzeigenamen setzen.", "info", 2400);
+      renderProfileSetupPage();
+      return;
+    }
+    const session = getAbcSession(day);
+    if (!session) return;
+    await prepareSessionOverrides();
+    const queue = planSlotsToQueue(session.exercises, findExercise);
+    if (!queue.length) {
+      showToast("Plan-Übungen konnten nicht geladen werden.", "error", 2800);
+      return;
+    }
+    activeMesoRx = null;
+    sessionMesoSetsByBody = {};
+    currentWorkoutQueue = queue;
+    currentExerciseIdx = 0;
+    completedBodies = new Set();
+    currentSets = [];
+    pendingRestoredSets = null;
+    sessionVolumeKg = 0;
+    sessionSetCount = 0;
+    activePlanDay = day;
+    planWarmupWanted = null;
+    planExtrasResolved = day === "L";
+    selectedDuration = session.durationMin;
+    sessionPhase = "warmup";
+    saveActiveSession();
+    renderWarmup();
+  }
+
+  function renderPlanExtras() {
+    sessionPhase = "extras";
+    saveActiveSession();
+    hideWorkoutProgress();
+    const wrap = document.getElementById("trainingContent");
+    wrap.innerHTML = `
+      <div class="section-title">Mehr Zeit?</div>
+      <div class="info-box" style="margin-bottom:12px">Basis ist fertig. Ein Extra anhängen oder direkt abschließen.</div>
+      <div class="abc-extra-list">
+        ${ABC_EXTRAS.map((extra) => `
+          <button type="button" class="abc-extra-btn" data-extra="${extra.id}">
+            <strong>${extra.title}</strong>
+            <span>${extra.detail} · ${extra.time}</span>
+          </button>`).join("")}
+      </div>
+      <button type="button" id="planFinishBtn" class="btn-main btn-lime" style="margin-top:14px">Workout abschließen →</button>`;
+    wrap.querySelectorAll(".abc-extra-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const extra = ABC_EXTRAS.find((item) => item.id === btn.dataset.extra);
+        if (!extra) return;
+        const added = planSlotsToQueue(extra.exercises, findExercise);
+        if (!added.length) return;
+        planExtrasResolved = true;
+        currentWorkoutQueue = currentWorkoutQueue.concat(added);
+        currentExerciseIdx = currentWorkoutQueue.length - added.length;
+        currentSets = [];
+        pendingRestoredSets = null;
+        sessionPhase = "exercise";
+        saveActiveSession();
+        renderTrainingExercise();
+      });
+    });
+    document.getElementById("planFinishBtn")?.addEventListener("click", () => {
+      planExtrasResolved = true;
+      currentExerciseIdx = currentWorkoutQueue.length;
+      saveActiveSession();
+      renderTrainingExercise();
+    });
   }
 
   function renderSetupBackBtnHtml() {
@@ -2009,9 +2145,10 @@ export function createTrainingModule(ctx = {}) {
 
     wrap.innerHTML = `
       ${!viewingOther ? `
+      ${abcSetupHtml()}
       <div class="setup-block-card setup-block--quick">
         <div class="setup-block-head">
-          <span class="setup-block-num">1</span>
+          <span class="setup-block-num">2</span>
           <div>
             <div class="setup-block-title">Schnellstart</div>
             <div class="setup-block-sub">Gespeicherte Workouts · letzte Einstellungen</div>
@@ -2036,7 +2173,7 @@ export function createTrainingModule(ctx = {}) {
 
       <div class="setup-block-card setup-block--ai">
         <div class="setup-block-head">
-          <span class="setup-block-num">2</span>
+          <span class="setup-block-num">3</span>
           <div>
             <div class="setup-block-title">AI Workout</div>
             <div class="setup-block-sub">Automatisch generiert · getrennt vom Mesozyklus</div>
@@ -2071,6 +2208,9 @@ export function createTrainingModule(ctx = {}) {
       <div class="info-box" style="margin-top:16px">Im Owner-Fremdprofil kannst du Historie einsehen/löschen, aber kein Workout für andere starten.</div>`}
     `;
 
+    wrap.querySelectorAll("[data-plan-day]").forEach((btn) => {
+      btn.addEventListener("click", () => startPlanSession(btn.dataset.planDay));
+    });
     document.getElementById("openAiWorkoutBtn")?.addEventListener("click", renderAiWorkoutSetupPage);
     document.getElementById("openMesoSetupBtn")?.addEventListener("click", renderMesoSetupPage);
     document.getElementById("openProfileSetupBtn")?.addEventListener("click", renderProfileSetupPage);
@@ -2448,6 +2588,25 @@ export function createTrainingModule(ctx = {}) {
     saveActiveSession();
     hideWorkoutProgress();
     const wrap = document.getElementById("trainingContent");
+    if (activePlanDay) {
+      const session = getAbcSession(activePlanDay);
+      wrap.innerHTML = `
+        <div class="section-title">${session?.title || "Training"}</div>
+        <div class="plan-warmup-card">
+          <div class="plan-warmup-question">Aufwärmsätze machen?</div>
+          <div class="plan-warmup-suggestion">${ABC_WARMUP_SUGGESTION}</div>
+          <button type="button" id="planWarmupYesBtn" class="btn-main btn-lime">Ja, mit Aufwärmen</button>
+          <button type="button" id="planWarmupNoBtn" class="btn-main btn-dark">Nein, direkt starten</button>
+        </div>`;
+      const begin = (wanted) => {
+        planWarmupWanted = wanted;
+        saveActiveSession();
+        renderTrainingExercise();
+      };
+      document.getElementById("planWarmupYesBtn")?.addEventListener("click", () => begin(true));
+      document.getElementById("planWarmupNoBtn")?.addEventListener("click", () => begin(false));
+      return;
+    }
     const goalLabel = GOAL_LABELS[selectedGoal] || selectedGoal || "Eigenes Workout";
     const cardioNote = cardioEnabled === true && selectedCardio.size
       ? ` · Cardio-Finisher möglich (${[...selectedCardio].map((id) => CARDIO_OPTIONS.find((c) => c.id === id)?.label || id).join(", ")})`
@@ -2577,7 +2736,12 @@ export function createTrainingModule(ctx = {}) {
       restoreActiveSession();
     }
     if (currentExerciseIdx >= currentWorkoutQueue.length) {
+      if (activePlanDay && activePlanDay !== "L" && !planExtrasResolved) {
+        renderPlanExtras();
+        return;
+      }
       hideWorkoutProgress();
+      if (activePlanDay) writeLastAbcDay(activePlanDay);
       const finishedCount = currentWorkoutQueue.length;
       const bodyList = [...completedBodies];
       const volumeKg = sessionVolumeKg;
@@ -2692,13 +2856,23 @@ export function createTrainingModule(ctx = {}) {
         </button>`
       : "";
     document.body.classList.add("workout-session-active");
-    const setsLabel = ex.mesoTargetSets ? `Sätze <span style="color:var(--text-dim);font-weight:400">(Soll: ${ex.mesoTargetSets})</span>` : "Sätze";
+    const planSets = ex.planTargetSets || ex.mesoTargetSets;
+    const setsLabel = planSets ? `Sätze <span style="color:var(--text-dim);font-weight:400">(Soll: ${planSets})</span>` : "Sätze";
+    const planHead = ex.planBlock
+      ? `<div class="plan-block-kicker">${activePlanDay ? `Plan ${activePlanDay}` : "Plan"} · Block ${ex.planBlock} · ${ex.planMinReps}–${ex.planMaxReps} Wdh.</div>`
+      : "";
+    const warmupHint = (activePlanDay && planWarmupWanted && currentExerciseIdx === 0 && currentSets.length === 0)
+      ? `<div class="plan-warmup-inline">Aufwärmsatz: leichter als das Arbeitsgewicht, dann die ${ex.planTargetSets || 3} Arbeitssätze.</div>`
+      : "";
     wrap.innerHTML = `<div class="upcoming-wrap workout-ex-card" style="margin-bottom:0;border-bottom:none;border-radius:var(--radius-md) var(--radius-md) 0 0">
         <div class="upcoming-title">${BODY_LABELS[ex.body]}</div>
+        ${planHead}
         <div class="exercise-session-head">
           <div class="exercise-session-name">${display.name}</div>
           ${equipInfoBtn}
         </div>
+        ${ex.planNote ? `<div class="plan-exercise-note">${ex.planNote}</div>` : ""}
+        ${warmupHint}
         ${equipTip ? `<div id="equipTipPopover" class="equip-tip-popover" hidden>
           <div class="equip-tip-popover-title">${equipTip.title}</div>
           <div class="equip-tip-popover-body">${equipTip.html || ""}</div>
@@ -2709,10 +2883,10 @@ export function createTrainingModule(ctx = {}) {
         ${mesoBannerHtml(ex)}
         <div class="field-label" style="margin-bottom:4px">${setsLabel}</div>
         <div id="setsList" class="sets-list-compact"></div>
-        <div class="input-row-3col">
-          <div><div class="field-label">Gewicht</div><input type="number" step="0.5" id="logWeight" class="time-input" placeholder="kg"></div>
-          <div><div class="field-label">Wdh.</div><input type="number" id="logReps" class="time-input" placeholder="10"></div>
-          <div><div class="field-label">RIR${ex.mesoTargetRirMin != null ? ` (${ex.mesoTargetRirMin}–${ex.mesoTargetRirMax})` : ""}</div><input type="number" min="0" max="5" id="logRir" class="time-input" placeholder="${ex.mesoTargetRirMin != null ? ex.mesoTargetRirMin : "2"}" value="${ex.mesoTargetRirMin != null ? ex.mesoTargetRirMin : ""}"></div>
+        <div class="${activePlanDay ? "input-row-plan" : "input-row-3col"}">
+          <div><div class="field-label">Gewicht</div><input type="number" step="0.5" id="logWeight" class="time-input plan-log-input" placeholder="kg" inputmode="decimal"></div>
+          <div><div class="field-label">Wdh.</div><input type="number" id="logReps" class="time-input plan-log-input" placeholder="${ex.planMinReps || 10}" inputmode="numeric"></div>
+          ${activePlanDay ? "" : `<div><div class="field-label">RIR${ex.mesoTargetRirMin != null ? ` (${ex.mesoTargetRirMin}–${ex.mesoTargetRirMax})` : ""}</div><input type="number" min="0" max="5" id="logRir" class="time-input" placeholder="${ex.mesoTargetRirMin != null ? ex.mesoTargetRirMin : "2"}" value="${ex.mesoTargetRirMin != null ? ex.mesoTargetRirMin : ""}"></div>`}
         </div>
         <button id="toggleDetailsBtn" class="exercise-details-toggle">▸ Mehr (Anleitung, Zielbereich, Media)</button>
         <div id="exerciseDetailsCollapsible" class="exercise-details-collapsible">
@@ -2819,21 +2993,24 @@ export function createTrainingModule(ctx = {}) {
       currentSets.push({ weight, reps, rir });
       renderSetsList();
       let toastMsg = `Satz ${currentSets.length} hinzugefügt.`;
-      if (ex.mesoTargetSets) {
-        if (currentSets.length === ex.mesoTargetSets) {
-          toastMsg = `Soll erreicht (${ex.mesoTargetSets} Sätze).`;
-        } else if (currentSets.length > ex.mesoTargetSets) {
-          toastMsg = `Über Soll (${currentSets.length}/${ex.mesoTargetSets}).`;
+      const targetSets = ex.planTargetSets || ex.mesoTargetSets;
+      if (targetSets) {
+        if (currentSets.length === targetSets) {
+          toastMsg = `Soll erreicht (${targetSets} Sätze).`;
+        } else if (currentSets.length > targetSets) {
+          toastMsg = `Über Soll (${currentSets.length}/${targetSets}).`;
         } else {
-          toastMsg = `Satz ${currentSets.length}/${ex.mesoTargetSets}.`;
+          toastMsg = `Satz ${currentSets.length}/${targetSets}.`;
         }
-        if (rir != null && (rir < ex.mesoTargetRirMin || rir > ex.mesoTargetRirMax)) {
+        if (ex.mesoTargetSets && rir != null && (rir < ex.mesoTargetRirMin || rir > ex.mesoTargetRirMax)) {
           toastMsg += ` RIR-Ziel ${ex.mesoTargetRirMin}–${ex.mesoTargetRirMax}.`;
         }
       }
       showToast(toastMsg, "success", 1600);
       saveActiveSession();
       startSetRestTimer({ setNumber: currentSets.length });
+      const hint = document.querySelector(".plan-warmup-inline");
+      if (hint) hint.remove();
     });
 
     const updatePrimaryLabel = () => {
@@ -2954,17 +3131,23 @@ export function createTrainingModule(ctx = {}) {
         badgeEl.textContent = badge;
       }
       const reco = computeRecommendation(last, ex);
-      recoEl.innerHTML = reco.note + (reco.weight
+      const planTarget = ex.planTargetSets
+        ? `Soll: ${ex.planTargetSets} × ${ex.planMinReps}–${ex.planMaxReps}`
+        : "";
+      recoEl.innerHTML = (planTarget ? `<strong class="reco-target">${planTarget}</strong><br>` : "") + reco.note + (reco.weight
         ? `<br><strong class="reco-target">Ziel jetzt: ${reco.weight} kg × ${reco.reps} Wdh.</strong>`
         : `<br><strong class="reco-target">Ziel jetzt: ${reco.reps} Wdh. (Gewicht selbst wählen)</strong>`);
       const weightEl = document.getElementById("logWeight");
       const repsEl = document.getElementById("logReps");
       const minEl = document.getElementById("logMin");
       const maxEl = document.getElementById("logMax");
-      if (weightEl) weightEl.value = reco.weight || "";
-      if (repsEl) repsEl.value = reco.reps || "";
-      if (minEl) minEl.value = (last && last.minReps) || "";
-      if (maxEl) maxEl.value = (last && last.maxReps) || "";
+      const lastSet = Array.isArray(last?.sets) && last.sets.length
+        ? (last.sets[currentSets.length] || last.sets[last.sets.length - 1])
+        : null;
+      if (weightEl) weightEl.value = (lastSet && lastSet.weight != null) ? lastSet.weight : (reco.weight || "");
+      if (repsEl) repsEl.value = (lastSet && lastSet.reps) ? lastSet.reps : (reco.reps || ex.planMinReps || "");
+      if (minEl) minEl.value = (last && last.minReps) || ex.planMinReps || "";
+      if (maxEl) maxEl.value = (last && last.maxReps) || ex.planMaxReps || "";
       if (ex.rackSetting) {
         const rackInput = document.getElementById("logRackSetting");
         if (rackInput) rackInput.value = (last && last.rackSetting != null) ? last.rackSetting : "";
