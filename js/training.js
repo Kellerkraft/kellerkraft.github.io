@@ -3141,7 +3141,9 @@ export function createTrainingModule(ctx = {}) {
         showToast("Bitte Wiederholungen für den Satz eingeben.", "error", 2200);
         return;
       }
-      if (editingSetIdx != null && currentSets[editingSetIdx]) {
+      const editingNow = editingSetIdx != null && !!currentSets[editingSetIdx];
+      const editedNumber = editingNow ? editingSetIdx + 1 : currentSets.length + 1;
+      if (editingNow) {
         currentSets[editingSetIdx] = { weight, reps, rir };
         editingSetIdx = null;
       } else {
@@ -3149,6 +3151,12 @@ export function createTrainingModule(ctx = {}) {
       }
       stashCurrentExerciseDraft();
       renderSetsList();
+      updatePrimaryLabel();
+      if (editingNow) {
+        showToast(`Satz ${editedNumber} geändert.`, "success", 1600);
+        saveActiveSession();
+        return;
+      }
       let toastMsg = `Satz ${currentSets.length} hinzugefügt.`;
       const targetSets = ex.planTargetSets || ex.mesoTargetSets;
       if (targetSets) {
