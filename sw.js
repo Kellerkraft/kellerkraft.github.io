@@ -1,5 +1,5 @@
 /* Kellerkraft — Service Worker (offline training MVP) */
-const CACHE_VERSION = "kg-offline-v38";
+const CACHE_VERSION = "kg-offline-v39";
 const PRECACHE = [
   "./",
   "./index.html",
@@ -16,6 +16,7 @@ const PRECACHE = [
   "./js/firebase.js",
   "./js/growth.js",
   "./js/mesocycle.js",
+  "./js/plan-abc.js",
   "./js/offline.js",
   "./js/reservations.js",
   "./js/state.js",
